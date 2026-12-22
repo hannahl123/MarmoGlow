@@ -1,37 +1,106 @@
 (function () {
-  // Theme Toggle Implementation
   const storageKey = "marmoglow-theme";
+  const themes = {
+    light: "Cream", matcha: "Matcha", sakura: "Sakura", lavender: "Lavender",
+    dark: "Espresso", midnight: "Midnight", blackberry: "Blackberry", graphite: "Graphite",
+  };
 
   // Polling state for submission scores
   const PENDING_POLL_INTERVAL_MS = 10000; // check every 10s while pending
-  const PENDING_POLL_MAX_ATTEMPTS = 18;   // give up after ~3 minutes
+  const isCourse = location.pathname.endsWith("/course.jsp");
   const FULL_REFRESH_INTERVAL_MS = 15000; // re-fetch page every 15s
   let fullRefreshTimer = null;
   let pollAttempt = 0;
 
-  function setTheme(theme) {
-    console.log("[MarmoGlow] Setting theme to:", theme);
-    document.documentElement.setAttribute("data-theme", theme);
-    chrome.storage.local.set({ [storageKey]: theme });
+  // Use a synchronous first-paint hint while extension storage responds.
+  const root = document.documentElement;
+  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark" : "light";
+  root.dataset.theme = systemTheme;
+  try {
+    const cached = localStorage.getItem(storageKey);
+    if (Object.hasOwn(themes, cached)) root.dataset.theme = cached;
+  } catch { /* Site storage may be blocked. */ }
 
-    // Update Icon
+  chrome.storage.local.get([storageKey], (result) => {
+    if (root.hasAttribute("data-marmoglow-toggled")) return;
+    const saved = result?.[storageKey];
+    setTheme(Object.hasOwn(themes, saved) ? saved : systemTheme);
+    if (result && !saved) chrome.storage.local.set({ [storageKey]: systemTheme });
+  });
+
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    try {
+      localStorage.setItem(storageKey, theme);
+    } catch { /* Extension storage remains authoritative. */ }
+    updateThemePicker(theme);
+  }
+
+  function updateThemePicker(theme) {
     const toggleBtn = document.getElementById("marmoglow-toggle");
     if (toggleBtn) {
-      if (theme === "dark") {
-        // Moon Icon
-        toggleBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12.1,22c-0.3,0-0.6,0-0.9,0c-5.5-0.2-9.9-4.7-9.9-10.2c0-5.4,4.3-9.8,9.7-10c0.4,0,0.8,0,1.2,0.1c0.2,0,0.3,0.2,0.4,0.4 c0.1,0.2,0,0.4-0.1,0.5c-1.1,1.1-1.7,2.5-1.7,4.1c0,3.1,2.5,5.7,5.7,5.7c1.5,0,2.9-0.6,3.9-1.6c0.2-0.2,0.4-0.2,0.6-0.1 c0.2,0.1,0.3,0.3,0.3,0.5c-0.2,5.1-4.3,9.2-9.4,9.4C12.7,22,12.4,22,12.1,22z"></path></svg>`;
-      } else {
-        // Sun Icon
-        toggleBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12,7c-2.8,0-5,2.2-5,5s2.2,5,5,5s5-2.2,5-5S14.8,7,12,7z M12,15c-1.7,0-3-1.3-3-3s1.3-3,3-3s3,1.3,3,3S13.7,15,12,15z M12,6 c0.3,0,0.5-0.2,0.5-0.5v-3c0-0.3-0.2-0.5-0.5-0.5s-0.5,0.2-0.5,0.5v3C11.5,5.8,11.7,6,12,6z M12,18c-0.3,0-0.5,0.2-0.5,0.5v3 c0,0.3,0.2,0.5,0.5,0.5s0.5-0.2,0.5-0.5v-3C12.5,18.2,12.3,18,12,18z M22,12c0-0.3-0.2-0.5-0.5-0.5h-3c-0.3,0-0.5,0.2-0.5,0.5 s0.2,0.5,0.5,0.5h3C21.8,12.5,22,12.3,22,12z M6,12c0-0.3-0.2-0.5-0.5-0.5h-3C2.2,11.5,2,11.7,2,12s0.2,0.5,0.5,0.5h3 C5.8,12.5,6,12.3,6,12z M18.4,5.6c0.2-0.2,0.2-0.5,0-0.7c-0.2-0.2-0.5-0.2-0.7,0l-2.1,2.1c-0.2,0.2-0.2,0.5,0,0.7 c0.1,0.1,0.2,0.1,0.4,0.1s0.3-0.1,0.4-0.1L18.4,5.6z M7.8,16.2c-0.2-0.2-0.5-0.2-0.7,0c-0.2,0.2-0.2,0.5,0,0.7l2.1,2.1 c0.1,0.1,0.2,0.1,0.4,0.1s0.3-0.1,0.4-0.1c0.2-0.2,0.2-0.5,0-0.7L7.8,16.2z M18.4,18.4c0.2,0.2,0.5,0.2,0.7,0c0.2-0.2,0.2-0.5,0-0.7 l-2.1-2.1c-0.2-0.2-0.5-0.2-0.7,0s-0.2,0.5,0,0.7L18.4,18.4z M7.8,7.8c0.2,0.2,0.5,0.2,0.7,0s0.2-0.5,0-0.7L6.3,4.9 c-0.2-0.2-0.5-0.2-0.7,0s-0.2,0.5,0,0.7L7.8,7.8z"></path></svg>`;
+      toggleBtn.title = `Choose theme (current: ${themes[theme]})`;
+      toggleBtn.setAttribute("aria-label", toggleBtn.title);
+      for (const option of document.querySelectorAll("#marmoglow-themes button")) {
+        option.setAttribute("aria-pressed", String(option.value === theme));
       }
     }
   }
 
-  function toggleTheme() {
-    const currentTheme =
-      document.documentElement.getAttribute("data-theme") || "light";
-    const newTheme = currentTheme === "light" ? "dark" : "light";
-    setTheme(newTheme);
+  function createThemePicker(toggle) {
+    toggle.innerHTML = `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="1.8"
+          d="M12 2a10 10 0 0 0 0 20c2 0 2.8-1.6 2-3.1S14 16 16 16h1.5C20.5 16 22 14 22 11 22 6 17.5 2 12 2Z"/>
+        <circle cx="6.5" cy="12" r="1.4"/>
+        <circle cx="9" cy="7.5" r="1.4"/>
+        <circle cx="14" cy="6.8" r="1.4"/>
+        <circle cx="17.7" cy="10.4" r="1.4"/>
+      </svg>`;
+    const panel = document.createElement("div");
+    panel.id = "marmoglow-themes";
+    panel.hidden = true;
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", "Colour theme");
+    toggle.setAttribute("aria-controls", panel.id);
+    toggle.setAttribute("aria-expanded", "false");
+
+    function close(restoreFocus) {
+      panel.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      if (restoreFocus) toggle.focus();
+    }
+
+    for (const [id, name] of Object.entries(themes)) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.value = id;
+      const swatch = document.createElement("span");
+      swatch.dataset.theme = id;
+      option.append(swatch, name);
+      option.addEventListener("click", () => {
+        root.setAttribute("data-marmoglow-toggled", "");
+        setTheme(id);
+        chrome.storage.local.set({ [storageKey]: id });
+        close(true);
+      });
+      panel.append(option);
+    }
+    toggle.addEventListener("click", () => {
+      if (!panel.hidden) return close(false);
+      panel.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      panel.querySelector('[aria-pressed="true"]')?.focus();
+    });
+    document.addEventListener("click", (event) => {
+      if (!panel.hidden && !panel.contains(event.target) && !toggle.contains(event.target)) close(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!panel.hidden && event.key === "Escape") close(true);
+    });
+    document.body.append(toggle, panel);
+    updateThemePicker(root.dataset.theme);
   }
 
   /** Create a score badge element. */
@@ -104,10 +173,9 @@
       for (const row of domRows) {
         const cells = Array.from(row.querySelectorAll("td"));
         // Get raw text, excluding our injected badges
-        const badge = cells[2]?.querySelector(".marmoglow-score");
-        const rawText = badge
-          ? badge.textContent
-          : (cells[2]?.textContent ?? "").replace(/\s+/g, " ").trim();
+        const cell = cells[2]?.cloneNode(true);
+        cell?.querySelectorAll(".marmoglow-score").forEach((badge) => badge.remove());
+        const rawText = (cell?.textContent ?? "").replace(/\s+/g, " ").trim();
         oldScores.push(rawText || "No Score");
       }
 
@@ -150,78 +218,301 @@
     fullRefreshTimer = setInterval(refreshScores, FULL_REFRESH_INTERVAL_MS);
   }
 
-  /** Initial run: fetch individual submission pages to show badges. */
-  async function showInitialScores() {
-    const allLinks = Array.from(document.querySelectorAll("a"));
-    const viewLinks = allLinks.filter((a) =>
-      a.href.includes("submission.jsp") &&
-      a.textContent.trim().toLowerCase() === "view"
-    );
+  const SCORE_CACHE_TTL = 15 * 60 * 1000;
+  const MAX_SCORE_REQUESTS = 4;
 
-    console.log(`[MarmoGlow] Fetching scores for ${viewLinks.length} submissions...`);
+  function scoreValue(text) {
+    const fraction = text.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if (fraction && Number(fraction[2]) > 0) return Number(fraction[1]) / Number(fraction[2]);
+    if (/^pass(?:ed)?$/i.test(text)) return 1;
+    if (/^fail(?:ed)?$/i.test(text)) return 0;
+    return -1;
+  }
 
-    for (const link of viewLinks) {
-      try {
-        const fetchUrl = link.href + (link.href.includes("?") ? "&" : "?") + "t=" + Date.now();
-        const response = await fetch(fetchUrl, { cache: "no-store" });
-        if (!response.ok) continue;
-        const html = await response.text();
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, "text/html");
+  // Count visible test cases, not points: some tests may carry different weights.
+  function testSummary(doc) {
+    const table = doc.querySelector("table.testResults");
+    if (!table) return null;
+    const groups = new Map();
+    let passed = 0, total = 0, errors = 0;
+    for (const row of table.rows) {
+      if (!row.matches("tr.r0, tr.r1") || row.cells.length < 3) continue;
+      const type = row.cells[0].textContent.trim().toLowerCase() || "other";
+      const outcome = row.cells[2].textContent.trim().toLowerCase();
+      if (!outcome || /not tested yet|testing|pending/.test(outcome)) return { latest: "Testing..." };
+      if (!groups.has(type)) groups.set(type, { passed: 0, total: 0 });
+      const group = groups.get(type);
+      group.total++;
+      total++;
+      if (outcome === "passed") {
+        group.passed++;
+        passed++;
+      } else if (outcome === "error") errors++;
+    }
+    if (!total) return null;
+    const lines = Array.from(groups, ([type, counts]) =>
+      `${type[0].toUpperCase()}${type.slice(1)} tests: ${counts.passed}/${counts.total}`);
+    lines.push(`Total passed: ${passed}/${total}`);
+    if (errors) lines.push(`Errors: ${errors}`);
+    return { latest: `${passed}/${total}`, breakdown: lines.join("\n") };
+  }
 
-        const firstRow = doc.querySelector("tr.r0, tr.r1");
-        if (firstRow) {
-          const cells = Array.from(firstRow.querySelectorAll("td"));
-          let scoreText = (cells[2]?.textContent ?? "").replace(/\s+/g, " ").trim();
-
-          if (!scoreText) {
-            const bodyLower = doc.body?.textContent?.toLowerCase() ?? "";
-            scoreText = bodyLower.includes("not tested yet")
-              ? "Testing..."
-              : "No Score";
-          }
-
-          const badge = createBadge(scoreText);
-          link.appendChild(badge);
-          console.log(`[MarmoGlow] ${link.href}: ${scoreText}`);
-        }
-      } catch (e) {
-        console.error("[MarmoGlow] Failed to fetch:", link.href, e);
-      }
+  function submissionId(row) {
+    for (const link of row.querySelectorAll('a[href*="submission.jsp"]')) {
+      const url = new URL(link.getAttribute("href"), `${location.origin}/view/`);
+      const id = url.searchParams.get("submissionPK");
+      if (url.origin === location.origin && url.pathname === "/view/submission.jsp" && /^\d+$/.test(id)) return id;
     }
   }
 
-  function init() {
-    // Load saved theme
-    chrome.storage.local.get([storageKey], (result) => {
-      const savedTheme = result[storageKey];
-      if (savedTheme) {
-        setTheme(savedTheme);
-      } else if (
-        window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches
-      ) {
-        setTheme("dark");
-      } else {
-        setTheme("light");
+  function detailUrl(id) {
+    return new URL(`/view/submission.jsp?submissionPK=${id}`, location.origin).href;
+  }
+
+  const scoreKey = (url) => `marmoglow-score:v3:${url}`;
+
+  function saveScore(key, scores) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ ...scores, expires: Date.now() + SCORE_CACHE_TTL }));
+    } catch { /* Fresh scores still work without storage. */ }
+  }
+
+  async function fetchPage(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return new DOMParser().parseFromString(await response.text(), "text/html");
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async function detailScore(id) {
+    const url = detailUrl(id);
+    const key = scoreKey(url);
+    const cached = readScore(key);
+    if (cached?.breakdown) return cached;
+    const doc = await fetchPage(url);
+    const result = testSummary(doc);
+    if (result?.breakdown) saveScore(key, result);
+    return result;
+  }
+
+  async function submissionScores(doc) {
+    const summary = testSummary(doc);
+    if (summary) return summary;
+    const first = doc.querySelector('tr.r0 a[href*="submission.jsp?submissionPK="], tr.r1 a[href*="submission.jsp?submissionPK="]')?.closest("tr")
+      || doc.querySelector("tr.r0, tr.r1");
+    if (!first) {
+      if (/\bno submissions?\b|\bnot (?:yet )?submitted\b/i.test(doc.body.textContent)) {
+        return { latest: "Not submitted" };
       }
+      throw new Error("Missing submission row");
+    }
+
+    // Marmoset lists submissions newest first. Keep ties with the newest result.
+    const table = first.closest("table");
+    let latest, best, latestId, bestId, breakdown, bestBreakdown;
+    const publicOnly = /public\s*tests\s*score/i.test(table.rows[0]?.cells[2]?.textContent || "");
+    let highest = -1;
+    for (const row of table.rows) {
+      if (!row.matches("tr.r0, tr.r1")) continue;
+      const raw = row.cells[2]?.textContent.replace(/\s+/g, " ").trim();
+      const pending = /not tested yet|^testing(?:\.{3}|…)?$/i.test(raw || row.textContent.trim());
+      const id = submissionId(row);
+      let score = pending ? "Testing..." : raw || "No Score";
+      let details;
+      // Await one detail at a time per worker, so history size cannot multiply concurrency.
+      if (!pending && id && (publicOnly || scoreValue(score) >= 0)) {
+        details = await detailScore(id);
+        if (details) score = details.latest;
+        else if (publicOnly && scoreValue(score) >= 0) throw new Error("Missing test results");
+      } else if (!pending && publicOnly && scoreValue(score) >= 0) {
+        throw new Error("Missing submission link");
+      }
+      if (latest === undefined) {
+        latest = score;
+        latestId = id;
+        breakdown = details?.breakdown;
+      }
+      const value = scoreValue(score);
+      if (value > highest) {
+        highest = value;
+        best = score;
+        bestId = id;
+        bestBreakdown = details?.breakdown;
+      }
+    }
+    return { latest, best, latestId, bestId, breakdown, bestBreakdown };
+  }
+
+  let activeTooltip;
+  function attachBreakdown(badge, id, breakdown) {
+    if (!breakdown && !/^\d+$/.test(id)) return;
+    badge.tabIndex = 0;
+    badge.classList.add("has-breakdown");
+    let pending;
+    function hide() {
+      if (activeTooltip?.badge !== badge) return;
+      activeTooltip.tip.remove();
+      badge.removeAttribute("aria-describedby");
+      activeTooltip = null;
+    }
+    async function show() {
+      if (activeTooltip?.badge === badge) return;
+      activeTooltip?.hide();
+      const tip = document.createElement("div");
+      tip.id = "marmoglow-breakdown";
+      tip.setAttribute("role", "tooltip");
+      document.body.append(tip);
+      activeTooltip = { badge, tip, hide };
+      badge.setAttribute("aria-describedby", tip.id);
+      function display(text) {
+        if (!tip.isConnected) return;
+        tip.textContent = text;
+        const rect = badge.getBoundingClientRect();
+        tip.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - tip.offsetWidth - 8))}px`;
+        tip.style.top = `${rect.bottom + tip.offsetHeight + 12 < innerHeight
+          ? rect.bottom + 6 : Math.max(8, rect.top - tip.offsetHeight - 6)}px`;
+      }
+      if (breakdown) return display(breakdown);
+      display("Loading test results…");
+      try {
+        pending ??= fetch(`/view/submission.jsp?submissionPK=${id}`, {
+          cache: "no-store", signal: AbortSignal.timeout(15000),
+        }).then(async (response) => {
+          if (!response.ok) throw new Error("Submission unavailable");
+          const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+          return testSummary(doc)?.breakdown;
+        });
+        breakdown = await pending;
+        display(breakdown || "No test breakdown available");
+      } catch {
+        display("Could not load test results");
+      } finally {
+        pending = null;
+      }
+    }
+    badge.addEventListener("mouseenter", show);
+    badge.addEventListener("mouseleave", hide);
+    badge.addEventListener("focus", show);
+    badge.addEventListener("blur", hide);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") activeTooltip?.hide();
+  });
+  window.addEventListener("scroll", () => activeTooltip?.hide(), true);
+  window.addEventListener("resize", () => activeTooltip?.hide());
+
+  function renderScores({ latest, best, latestId, bestId, breakdown, bestBreakdown }, suffix = "") {
+    const latestBadge = createBadge(latest);
+    if (latest !== "Testing...") attachBreakdown(latestBadge, latestId, breakdown);
+    latestBadge.textContent += suffix;
+    if (!best || best === latest) return [latestBadge];
+    const bestBadge = createBadge(best);
+    attachBreakdown(bestBadge, bestId, bestBreakdown);
+    bestBadge.textContent = `Best: ${best}`;
+    latestBadge.textContent = `Latest: ${latest}${suffix}`;
+    return [bestBadge, latestBadge];
+  }
+
+  function readScore(key) {
+    try {
+      const entry = JSON.parse(sessionStorage.getItem(key));
+      if (typeof entry?.latest === "string" &&
+          (entry.best === undefined || typeof entry.best === "string") && entry.expires > Date.now()) {
+        return entry;
+      }
+      if (entry) sessionStorage.removeItem(key);
+    } catch { /* Site storage may be blocked or invalid. */ }
+    return null;
+  }
+
+  function showInitialScores() {
+    const viewLinks = Array.from(document.querySelectorAll("a[href]")).filter((a) => {
+      if (a.origin !== location.origin || a.textContent.trim().toLowerCase() !== "view") {
+        return false;
+      }
+      if (a.href.includes("submission.jsp")) return true;
+      if (!isCourse) return false;
+
+      // Course links can point to a project's submission list rather than submission.jsp.
+      const cell = a.closest("td");
+      const header = cell?.closest("table")?.rows[0]?.cells[cell.cellIndex];
+      return header?.textContent.trim().toLowerCase() === "submissions";
     });
 
+    // Paint every badge before starting any network requests.
+    const queue = viewLinks.map((link) => {
+      const key = scoreKey(link.href);
+      const cached = readScore(key);
+      const badge = document.createElement("span");
+      if (cached) {
+        badge.append(...renderScores(cached, " ↻"));
+        badge.title = "Last known scores — refreshing";
+      } else {
+        badge.append(createBadge("Loading…"));
+      }
+      link.appendChild(badge);
+      return { link, key, badge, cached };
+    });
+
+    // Initial loads and pending retries share the same concurrency limit.
+    let active = 0;
+    function drainQueue() {
+      while (active < MAX_SCORE_REQUESTS && queue.length) {
+        active++;
+        worker();
+      }
+    }
+
+    async function worker() {
+      while (queue.length) {
+        const job = queue.shift();
+        const { link, key, badge, cached } = job;
+        if (!badge.isConnected) continue;
+        try {
+          const url = new URL(link.href);
+          url.searchParams.set("t", Date.now());
+          const scores = await submissionScores(await fetchPage(url));
+          if (activeTooltip && badge.contains(activeTooltip.badge)) activeTooltip.hide();
+          job.cached = scores;
+          badge.removeAttribute("title");
+          badge.replaceChildren(...renderScores(scores));
+          saveScore(key, scores);
+        } catch {
+          badge.removeAttribute("title");
+          if (activeTooltip && badge.contains(activeTooltip.badge)) activeTooltip.hide();
+          if (cached) badge.replaceChildren(...renderScores(cached, " (stale)"));
+          else badge.replaceChildren(createBadge("Unavailable"));
+        }
+
+        if (isCourse && job.cached?.latest === "Testing...") {
+          setTimeout(() => {
+            queue.push(job);
+            drainQueue();
+          }, PENDING_POLL_INTERVAL_MS);
+        }
+      }
+      active--;
+    }
+
+    drainQueue();
+  }
+
+  function init() {
     // Create Toggle Button
     const toggleBtn = document.createElement("button");
     toggleBtn.id = "marmoglow-toggle";
-    toggleBtn.title = "Toggle Theme";
-    toggleBtn.innerHTML = `
-      <svg viewBox="0 0 24 24" width="24" height="24">
-        <path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-5.5-2.5l7-7 1.5 1.5-7 7-1.5-1.5z"/>
-      </svg>
-    `;
-    toggleBtn.addEventListener("click", toggleTheme);
-    document.body.appendChild(toggleBtn);
+    toggleBtn.type = "button";
+    createThemePicker(toggleBtn);
 
     // Load scores initially, then start polling for changes
     showInitialScores();
-    startRefreshLoop();
+    if (!isCourse) startRefreshLoop();
 
     // Clean up on page unload
     window.addEventListener("pagehide", () => {
@@ -229,10 +520,6 @@
     }, { once: true });
   }
 
-  // Wait for body to be available
-  if (document.body) {
-    init();
-  } else {
-    document.addEventListener("DOMContentLoaded", init);
-  }
+  // Score parsing needs the complete table, not just the opening body tag.
+  document.addEventListener("DOMContentLoaded", init, { once: true });
 })();

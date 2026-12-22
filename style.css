@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap");
 
-:root {
+:root,
+#marmoglow-themes [data-theme="light"] {
   --bg: #fdfaf7;
   --surface: #ffffff;
   --row-alt: #f7f0e8;
@@ -18,7 +19,7 @@
     sans-serif;
 }
 
-[data-theme="dark"] {
+:is([data-theme="dark"], [data-theme="midnight"], [data-theme="blackberry"], [data-theme="graphite"]) {
   /* Base */
   --bg: #1a1410; /* very dark brown (espresso) */
   --surface: #241c16; /* lifted surface */
@@ -42,6 +43,72 @@
   --shadow: rgba(0, 0, 0, 0.5);
 }
 
+[data-theme="matcha"] {
+  --bg: #f3f7ed;
+  --surface: #fcfef9;
+  --row-alt: #e6efde;
+  --text: #223b2b;
+  --text-muted: #50644e;
+  --primary: #366440;
+  --primary-hover: #23492d;
+  --border: #d2e1c9;
+}
+
+[data-theme="sakura"] {
+  --bg: #fff5f7;
+  --surface: #fffdfd;
+  --row-alt: #fce6ec;
+  --text: #492632;
+  --text-muted: #76505e;
+  --primary: #95395b;
+  --primary-hover: #702344;
+  --border: #f3d1dc;
+}
+
+[data-theme="lavender"] {
+  --bg: #f8f5ff;
+  --surface: #fefcff;
+  --row-alt: #eee8fa;
+  --text: #37294d;
+  --text-muted: #635674;
+  --primary: #654890;
+  --primary-hover: #472a72;
+  --border: #ded5f0;
+}
+
+[data-theme="midnight"] {
+  --bg: #0d172b;
+  --surface: #15233c;
+  --row-alt: #1a2c49;
+  --text: #e3efff;
+  --text-muted: #abbfd9;
+  --primary: #89ceff;
+  --primary-hover: #b8e4ff;
+  --border: #2b4060;
+}
+
+[data-theme="blackberry"] {
+  --bg: #1c132a;
+  --surface: #291c3b;
+  --row-alt: #332449;
+  --text: #f3eaff;
+  --text-muted: #c4afd6;
+  --primary: #d3afff;
+  --primary-hover: #ead5ff;
+  --border: #493361;
+}
+
+[data-theme="graphite"] {
+  --bg: #16181c;
+  --surface: #202329;
+  --row-alt: #282c33;
+  --text: #edf0f5;
+  --text-muted: #aab2bf;
+  --primary: #c1ccdc;
+  --primary-hover: #f0f4fa;
+  --border: #393f49;
+}
+
 body,
 html {
   background-color: var(--bg) !important;
@@ -50,6 +117,10 @@ html {
   line-height: 1.6;
   margin: 0;
   padding: 2rem;
+}
+
+html[data-marmoglow-toggled],
+html[data-marmoglow-toggled] body {
   transition:
     background-color 0.3s,
     color 0.3s;
@@ -286,6 +357,54 @@ table.codetable td {
   fill: currentColor;
 }
 
+#marmoglow-themes:not([hidden]) {
+  position: fixed;
+  top: 5rem;
+  left: 1.5rem;
+  z-index: 10001;
+  display: grid;
+  gap: 0.2rem;
+  width: min(13rem, 85vw);
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+  padding: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+}
+
+#marmoglow-themes button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--text);
+  font: 600 1rem var(--font-main);
+  cursor: pointer;
+}
+
+#marmoglow-themes button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: var(--row-alt);
+}
+
+#marmoglow-themes button[aria-pressed="true"]::after {
+  content: "✓";
+  margin-left: auto;
+  color: var(--primary);
+}
+
+#marmoglow-themes span {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: linear-gradient(135deg, var(--bg) 50%, var(--primary) 50%);
+}
+
 /* Forms */
 table.form {
   max-width: 600px;
@@ -364,7 +483,29 @@ button.submit:hover {
 
 .marmoglow-score.testing {
   background: var(--primary) !important;
-  color: white !important;
+  color: var(--bg) !important;
+}
+
+.marmoglow-score.has-breakdown {
+  cursor: help;
+}
+
+#marmoglow-breakdown {
+  position: fixed;
+  z-index: 10002;
+  pointer-events: none;
+  white-space: pre-line;
+  box-sizing: border-box;
+  max-width: calc(100vw - 1rem);
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Footer */

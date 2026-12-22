@@ -3,13 +3,14 @@
 A UI extension to transform University of Waterloo's Marmoset submission server into a clean, modern, and actually-usable interface.
 
 ## Features
-- **Coffee & Cream Theme**: A warm, minimalistic aesthetic for a comfortable coding environment.
-- **Espresso Dark Mode**: A deep, rich dark theme with off-white text for late-night sessions.
-- **Background Score Fetching**: Automatically fetches and displays your most recent submission score next to the "view" link, so you don't have to click through.
-- **Auto-Polling for Results**: The page is re-checked every 15 seconds. When a "Not tested yet" submission finishes or a new row appears, the page automatically reloads to show the latest results. Polling stops once all scores have settled.
+- **Light themes**: Cream, Matcha, Sakura, and Lavender.
+- **Dark themes**: Espresso, Midnight, Blackberry, and Graphite.
+- **Score badges**: See the latest score beside each "view" link, plus the best score when it differs. Cached scores show ↻ while refreshing.
+- **Live course results**: Projects whose latest submission is still testing are checked every 10 seconds. Badges update in place and checks stop when testing finishes. Refresh the course page to pick up new submissions for completed projects.
+- **Submission history**: Individual submission pages check for changes every 15 seconds and reload when results change or a new row appears.
 - **Color-Coded Badges**: Instant visual feedback with pastel green (passed), soft red (failed), and dark grey (error) badges.
 - **Modern Typography**: Uses the **Quicksand** rounded font for a clean, friendly feel.
-- **Minimalist Toggle**: A sleek theme switcher conveniently located in the top-left corner.
+- **Theme picker**: Preview each palette with a two-colour swatch.
 
 ## Installation
 1. Download or clone this repository.
@@ -18,4 +19,4 @@ A UI extension to transform University of Waterloo's Marmoset submission server 
 4. Click "Load unpacked" and select the MarmoGlow folder.
 
 ## Usage
-Click the floating theme toggle button in the **top-left corner** of any Marmoset page to switch between Light (Cream) and Dark (Espresso) modes. Your preference is saved automatically via Chrome storage.
+Click the palette icon in the **top-left corner** of any Marmoset page and choose a theme. A checkmark identifies your current theme. Press Escape or click outside to close the picker without changing it. Chrome saves your preference automatically.
