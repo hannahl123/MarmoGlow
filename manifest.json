@@ -7,7 +7,7 @@
     {
       "matches": ["https://marmoset.student.cs.uwaterloo.ca/*"],
       "run_at": "document_start",
-      "js": ["content.js"],
+      "js": ["src/themes.js", "src/scores.js", "src/requests.js", "src/badges.js", "content.js"],
       "css": ["style.css"]
     }
   ],

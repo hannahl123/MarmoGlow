@@ -300,6 +300,17 @@ td.could_not_run {
   color: white;
 }
 
+/* Long results inherit the theme instead of Marmoset's pale yellow highlight. */
+table.testResults .long_test_results_pre,
+table.testResults .long_test_results_span {
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  color: var(--text) !important;
+  background: transparent !important;
+  border: none !important;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Code Tables */
 table.codetable {
   font-family: "JetBrains Mono", "Fira Code", monospace;
@@ -488,6 +499,13 @@ button.submit:hover {
 
 .marmoglow-score.has-breakdown {
   cursor: help;
+}
+
+.marmoglow-score:focus-visible,
+#marmoglow-toggle:focus-visible,
+#marmoglow-themes button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 #marmoglow-breakdown {
