@@ -52,15 +52,18 @@ const MarmoScores = (() => {
     return { latest: `${passed}/${total}`, breakdown: lines.join("\n") };
   }
 
-  function submissionId(row) {
+  function submissionUrl(row, baseUrl) {
+    // Archived terms have their own deployment prefix and submission ID space.
     for (const link of row.querySelectorAll('a[href*="submission.jsp"]')) {
-      const url = new URL(link.getAttribute("href"), `${location.origin}/view/`);
+      const url = new URL(link.getAttribute("href"), baseUrl);
       const id = url.searchParams.get("submissionPK");
-      if (url.origin === location.origin && url.pathname === "/view/submission.jsp" && /^\d+$/.test(id)) return id;
+      if (url.origin === location.origin && url.pathname.endsWith("/view/submission.jsp") && /^\d+$/.test(id)) {
+        return url.href;
+      }
     }
   }
 
-  function history(doc) {
+  function history(doc, baseUrl = location.href) {
     const tables = Array.from(doc.querySelectorAll("table:not(.testResults)"));
     const table = tables.find(t => column(t, /public\s*tests\s*score/i) >= 0)
       || tables.find(t => column(t, /score/i) >= 0)
@@ -79,19 +82,19 @@ const MarmoScores = (() => {
       if (scoreValue(score) >= 0 && /\/.*\s+(passed|failed)$/i.test(score)) {
         score = score.replace(/\s+(passed|failed)$/i, scoreValue(score) === 1 ? " Passed" : " Failed");
       }
-      rows.push({ id: submissionId(row), score, publicOnly, number: Number(row.cells[numberIndex]?.textContent) });
+      rows.push({ url: submissionUrl(row, baseUrl), score, publicOnly, number: Number(row.cells[numberIndex]?.textContent) });
     }
     if (rows.every(row => Number.isFinite(row.number))) rows.sort((a, b) => b.number - a.number);
     return rows;
   }
 
-  async function summarize(doc, loadDetail) {
+  async function summarize(doc, loadDetail, baseUrl) {
     if (doc.querySelector("table.testResults")) {
       const result = testSummary(doc);
       if (result) return result;
       throw new Error("Missing test results");
     }
-    const rows = history(doc);
+    const rows = history(doc, baseUrl);
     if (!rows.length) {
       if (/\bno submissions?\b|\bnot (?:yet )?submitted\b/i.test(doc.body.textContent)) return { latest: "Not submitted" };
       if (/not tested yet/i.test(doc.body.textContent)) return { latest: "Testing..." };
@@ -99,16 +102,17 @@ const MarmoScores = (() => {
     }
     const result = {};
     let highest = -1;
-    for (const { id, score, publicOnly } of rows) {
+    for (const { url, score, publicOnly } of rows) {
       let attempt = { latest: score };
-      if ((scoreValue(score) >= 0 && (id || publicOnly)) || (id && score === "No Score")) {
+      if ((scoreValue(score) >= 0 && (url || publicOnly)) || (url && score === "No Score")) {
         try {
-          if (!id) throw new Error("Missing detail link");
-          attempt = await loadDetail(id);
+          if (!url) throw new Error("Missing detail link");
+          attempt = await loadDetail(url);
         } catch (error) {
           if (error.stop || error.retryAfter) throw error;
           result.incomplete = true;
-          attempt = { latest: "Unavailable" };
+          // A public-only fraction is useful, but must not compete with overall totals.
+          attempt = { latest: publicOnly && scoreValue(score) >= 0 ? `${score} public` : "Unavailable" };
         }
       }
       if (!result.latest) Object.assign(result, { latest: attempt.latest, breakdown: attempt.breakdown });

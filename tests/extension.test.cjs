@@ -33,7 +33,7 @@ function details(passed, total = 12) {
     Array.from({ length: total }, (_, i) => `<tr class="r${i%2}"><td>${i < 3 ? 'public' : 'secret'}</td><td>${i}</td><td>${i < passed ? 'passed' : 'failed'}</td><td>1</td></tr>`).join('')
   }</table>`;
 }
-async function fixture(t, pages, start = 'course.jsp') {
+async function fixture(t, pages, start = 'course.jsp', site = base) {
   const page = await browser.newPage();
   t.after(() => page.close());
   await page.bringToFront();
@@ -41,15 +41,15 @@ async function fixture(t, pages, start = 'course.jsp') {
   const hits = [];
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (!url.href.startsWith(base)) return route.abort();
+    if (!url.href.startsWith(site)) return route.abort();
     url.searchParams.delete('t');
-    const key = url.href.slice(base.length);
+    const key = url.href.slice(site.length);
     hits.push(key);
     const result = typeof pages[key] === 'function' ? await pages[key]() : pages[key];
     if (typeof result === 'string') return route.fulfill({ contentType: 'text/html', body: result });
     return route.fulfill({ status: result || 404 });
   });
-  await page.goto(base + start);
+  await page.goto(site + start);
   return { page, hits, badges: page.locator('.marmoglow-score') };
 }
 const project = id => `submissions.jsp?projectPK=${id}`;
@@ -110,13 +110,26 @@ test('sorts attempts by number, compares percentages and deduplicates shared req
   assert.deepEqual(hits, ['course.jsp', project(1), detail(3), detail(2), detail(1)]);
 });
 
+test('archived courses preserve the term prefix for absolute and relative detail links', async t => {
+  const site = new URL('/marmoset-w25-f25/view/', base).href;
+  const { page, hits } = await fixture(t, {
+    'course.jsp': course([1, 2]),
+    [project(1)]: history([[1, 1, '2 / 2']]).replace('/view/', '/marmoset-w25-f25/view/'),
+    [project(2)]: history([[1, 2, '2 / 2']]).replace('/view/', ''),
+    [detail(1)]: details(2, 2), [detail(2)]: details(5, 6),
+  }, 'course.jsp', site);
+  await page.getByText('2/2', { exact: true }).waitFor();
+  await page.getByText('5/6', { exact: true }).waitFor();
+  assert(hits.includes(detail(1)) && hits.includes(detail(2)));
+});
+
 test('one broken detail does not discard other attempts or promote public marks', async t => {
   const { page, badges } = await fixture(t, {
     'course.jsp': course([1]), [project(1)]: history([[2, 2, '3/3'], [1, 1, '3/3']]),
     [detail(2)]: 500, [detail(1)]: details(8),
   });
   await page.getByText('Best known: 8/12').waitFor();
-  assert.deepEqual(await badges.allTextContents(), ['Best known: 8/12', 'Latest: Unavailable (incomplete)']);
+  assert.deepEqual(await badges.allTextContents(), ['Best known: 8/12', 'Latest: 3/3 public (incomplete)']);
 });
 
 test('an expired session stops the remaining queued requests', async t => {

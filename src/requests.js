@@ -61,10 +61,6 @@ const MarmoRequests = (() => {
     }
   }
 
-  function detailUrl(id) {
-    return `${location.origin}/view/submission.jsp?submissionPK=${id}`;
-  }
-
   // Only share pending work. Completed histories must be rechecked for new attempts.
   function scores(url, detail = false) {
     if (inFlight.has(url)) return inFlight.get(url);
@@ -74,7 +70,7 @@ const MarmoRequests = (() => {
     }
     const request = fetchPage(url).then(async doc => {
       const result = detail ? MarmoScores.testSummary(doc) :
-        await MarmoScores.summarize(doc, id => scores(detailUrl(id), true));
+        await MarmoScores.summarize(doc, detailUrl => scores(detailUrl, true), url);
       if (!result) {
         if (/not tested yet/i.test(doc.body.textContent)) return { latest: 'Testing...' };
         if (/did not compile|compilation (failed|error)/i.test(doc.body.textContent)) return { latest: 'Compilation error' };
